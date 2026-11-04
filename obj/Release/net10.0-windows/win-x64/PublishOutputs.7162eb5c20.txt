@@ -1,0 +1,2 @@
+D:\VSCode\Keepus\artifacts\keepus-win-x64-create-at-selected-path\Keepus.pdb
+D:\VSCode\Keepus\artifacts\keepus-win-x64-create-at-selected-path\Keepus.exe

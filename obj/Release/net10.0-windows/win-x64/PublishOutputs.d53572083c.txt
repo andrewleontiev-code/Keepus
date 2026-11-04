@@ -1,0 +1,2 @@
+D:\VSCode\Keepus\artifacts\keepus-win-x64-toolbar-icons\Keepus.pdb
+D:\VSCode\Keepus\artifacts\keepus-win-x64-toolbar-icons\Keepus.exe

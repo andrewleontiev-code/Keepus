@@ -1,0 +1,2 @@
+D:\VSCode\Keepus\artifacts\keepus-win-x64-left-outline\Keepus.pdb
+D:\VSCode\Keepus\artifacts\keepus-win-x64-left-outline\Keepus.exe

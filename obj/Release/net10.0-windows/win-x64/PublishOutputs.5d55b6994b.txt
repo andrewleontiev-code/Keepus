@@ -1,0 +1,2 @@
+D:\VSCode\Keepus\artifacts\keepus-win-x64-start-logo-4x\Keepus.pdb
+D:\VSCode\Keepus\artifacts\keepus-win-x64-start-logo-4x\Keepus.exe

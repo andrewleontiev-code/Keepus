@@ -1,0 +1,60 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0/win-x64",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {},
+    ".NETCoreApp,Version=v10.0/win-x64": {
+      "Keepus/1.0.0": {
+        "dependencies": {
+          "Pidamg.KeePass.Kdbx": "0.1.1"
+        },
+        "runtime": {
+          "Keepus.dll": {}
+        }
+      },
+      "BouncyCastle.Cryptography/2.6.2": {
+        "runtime": {
+          "lib/net6.0/BouncyCastle.Cryptography.dll": {
+            "assemblyVersion": "2.0.0.0",
+            "fileVersion": "2.6.2.46322"
+          }
+        }
+      },
+      "Pidamg.KeePass.Kdbx/0.1.1": {
+        "dependencies": {
+          "BouncyCastle.Cryptography": "2.6.2"
+        },
+        "runtime": {
+          "lib/net8.0/Pidamg.KeePass.Kdbx.dll": {
+            "assemblyVersion": "0.0.0.0",
+            "fileVersion": "0.1.1.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Keepus/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "BouncyCastle.Cryptography/2.6.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-7oWOcvnntmMKNzDLsdxAYqApt+AjpRpP2CShjMfIa3umZ42UQMvH0tl1qAliYPNYO6vTdcGMqnRrCPmsfzTI1w==",
+      "path": "bouncycastle.cryptography/2.6.2",
+      "hashPath": "bouncycastle.cryptography.2.6.2.nupkg.sha512"
+    },
+    "Pidamg.KeePass.Kdbx/0.1.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-lr46J5luzVSJ+3LhWB+Jr1ELqApffJvbfy3fobCtmMuSeJuLse3XEv89MA/vwzj+7+q3JZIKk+6KunIG/Y0Cxg==",
+      "path": "pidamg.keepass.kdbx/0.1.1",
+      "hashPath": "pidamg.keepass.kdbx.0.1.1.nupkg.sha512"
+    }
+  }
+}

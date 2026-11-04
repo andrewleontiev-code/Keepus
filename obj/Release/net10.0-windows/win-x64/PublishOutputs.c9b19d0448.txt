@@ -1,0 +1,2 @@
+D:\VSCode\Keepus\artifacts\keepus-win-x64-vault-name-sidebar\Keepus.pdb
+D:\VSCode\Keepus\artifacts\keepus-win-x64-vault-name-sidebar\Keepus.exe

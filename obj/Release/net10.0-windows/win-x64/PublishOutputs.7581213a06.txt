@@ -1,0 +1,2 @@
+D:\VSCode\Keepus\artifacts\keepus-win-x64-layout-fix\Keepus.pdb
+D:\VSCode\Keepus\artifacts\keepus-win-x64-layout-fix\Keepus.exe
