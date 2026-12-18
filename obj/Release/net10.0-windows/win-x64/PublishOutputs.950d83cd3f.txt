@@ -1,2 +1,0 @@
-D:\VSCode\Keepus\artifacts\keepus-win-x64-rebuild-2026-11-03\Keepus.pdb
-D:\VSCode\Keepus\artifacts\keepus-win-x64-rebuild-2026-11-03\Keepus.exe

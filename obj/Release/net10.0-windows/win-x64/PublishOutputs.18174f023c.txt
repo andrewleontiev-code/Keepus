@@ -1,2 +1,0 @@
-D:\VSCode\Keepus\artifacts\keepus-win-x64-details-eye-icons\Keepus.pdb
-D:\VSCode\Keepus\artifacts\keepus-win-x64-details-eye-icons\Keepus.exe

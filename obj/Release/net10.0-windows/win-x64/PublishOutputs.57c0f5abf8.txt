@@ -1,2 +1,0 @@
-D:\VSCode\Keepus\artifacts\keepus-win-x64-filter-font-fit\Keepus.pdb
-D:\VSCode\Keepus\artifacts\keepus-win-x64-filter-font-fit\Keepus.exe

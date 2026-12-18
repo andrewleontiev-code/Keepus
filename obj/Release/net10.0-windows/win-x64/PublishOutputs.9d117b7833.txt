@@ -1,2 +1,0 @@
-D:\VSCode\Keepus\artifacts\keepus-win-x64-drag-accounts\Keepus.pdb
-D:\VSCode\Keepus\artifacts\keepus-win-x64-drag-accounts\Keepus.exe

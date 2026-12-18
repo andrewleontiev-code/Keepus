@@ -38,16 +38,19 @@ public sealed class PasswordPromptWindow : Window
 			Content = "Cancel",
 			MinWidth = 78.0,
 			IsCancel = true,
-			Margin = new Thickness(0.0, 0.0, 8.0, 0.0)
+			Margin = new Thickness(0.0, 0.0, 8.0, 0.0),
+			Background = ThemeManager.Brush("DialogCancelBrush"),
+			Foreground = ThemeManager.Brush("DialogCancelTextBrush"),
+			BorderBrush = ThemeManager.Brush("DialogCancelBorderBrush")
 		};
 		Button button = new Button
 		{
 			Content = "Unlock vault",
 			MinWidth = 105.0,
 			IsDefault = true,
-			Background = Brush("#245C48"),
-			Foreground = Brushes.White,
-			BorderBrush = Brush("#245C48"),
+			Background = ThemeManager.Brush("DialogPrimaryBrush"),
+			Foreground = ThemeManager.Brush("DialogPrimaryTextBrush"),
+			BorderBrush = ThemeManager.Brush("DialogPrimaryBorderBrush"),
 			FontWeight = FontWeights.SemiBold
 		};
 		button.Click += (object _, RoutedEventArgs _) =>

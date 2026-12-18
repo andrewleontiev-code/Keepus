@@ -1,2 +1,0 @@
-D:\VSCode\Keepus\artifacts\keepus-win-x64-no-start-page\Keepus.pdb
-D:\VSCode\Keepus\artifacts\keepus-win-x64-no-start-page\Keepus.exe

@@ -64,7 +64,7 @@ public sealed class PasswordGeneratorWindow : Window
 		MinWidth = 410.0;
 		WindowStartupLocation = WindowStartupLocation.CenterOwner;
 		ResizeMode = ResizeMode.NoResize;
-		Background = Brushes.White;
+		Background = ThemeManager.Brush("PanelBrush");
 		FontFamily = new FontFamily("Segoe UI");
 		StackPanel stackPanel = new StackPanel
 		{
@@ -148,9 +148,9 @@ public sealed class PasswordGeneratorWindow : Window
 		_usePasswordButton = new Button
 		{
 			Content = "Use this password  ↗",
-			Background = Brush("#245C48"),
-			Foreground = Brushes.White,
-			BorderBrush = Brush("#245C48"),
+			Background = ThemeManager.Brush("DialogPrimaryBrush"),
+			Foreground = ThemeManager.Brush("DialogPrimaryTextBrush"),
+			BorderBrush = ThemeManager.Brush("DialogPrimaryBorderBrush"),
 			FontWeight = FontWeights.SemiBold,
 			Visibility = (selectedEntry == null) ? Visibility.Collapsed : Visibility.Visible
 		};

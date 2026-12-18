@@ -37,15 +37,15 @@ public sealed class KeePassCredentialsWindow : Window
 
         var root = new DockPanel { Margin = new Thickness(28) };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var cancel = new Button { Content = "Cancel", MinWidth = 78, IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = "Cancel", MinWidth = 78, IsCancel = true, Margin = new Thickness(0, 0, 8, 0), Background = ThemeManager.Brush("DialogCancelBrush"), Foreground = ThemeManager.Brush("DialogCancelTextBrush"), BorderBrush = ThemeManager.Brush("DialogCancelBorderBrush") };
         var submit = new Button
         {
             Content = isExport ? "Export database" : "Open database",
             MinWidth = 120,
             IsDefault = true,
-            Background = Brush("#245C48"),
-            Foreground = System.Windows.Media.Brushes.White,
-            BorderBrush = Brush("#245C48"),
+            Background = ThemeManager.Brush("DialogPrimaryBrush"),
+            Foreground = ThemeManager.Brush("DialogPrimaryTextBrush"),
+            BorderBrush = ThemeManager.Brush("DialogPrimaryBorderBrush"),
             FontWeight = FontWeights.SemiBold,
         };
         _submitButton = submit;

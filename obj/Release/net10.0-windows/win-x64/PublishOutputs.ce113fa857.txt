@@ -1,2 +1,0 @@
-D:\VSCode\Keepus\artifacts\keepus-win-x64-toolbar-filter\Keepus.pdb
-D:\VSCode\Keepus\artifacts\keepus-win-x64-toolbar-filter\Keepus.exe

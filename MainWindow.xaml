@@ -3,24 +3,20 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Icon="Assets/Keepus.ico"
         Title="Keepus — Password Vault" Height="760" Width="980" MinHeight="610" MinWidth="860"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource PaperBrush}"
-        FontFamily="Segoe UI" Loaded="Window_Loaded" Closing="Window_Closing">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PaperBrush}"
+        FontFamily="Segoe UI" Loaded="Window_Loaded" Activated="Window_Activated" Closing="Window_Closing">
   <Grid>
     <Grid x:Name="VaultScreen" Visibility="Visible">
       <Grid.ColumnDefinitions><ColumnDefinition Width="218"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-      <Border Grid.Column="0" Background="#FBFCF9" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0" Padding="5,7,15,19" PreviewMouseRightButtonDown="Sidebar_PreviewMouseRightButtonDown">
+      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" Padding="5,7,15,19" PreviewMouseRightButtonDown="Sidebar_PreviewMouseRightButtonDown">
         <DockPanel LastChildFill="True">
           <StackPanel DockPanel.Dock="Top">
-            <StackPanel Orientation="Horizontal" Margin="8,0,0,8">
-              <Border Width="27" Height="27" Background="{StaticResource GreenBrush}" CornerRadius="8" Margin="0,0,1,8"><TextBlock Text="k" Foreground="White" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-              <TextBlock Text="eepus" Foreground="{StaticResource InkBrush}" Margin="0,0,1,8" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
-            </StackPanel>
-            <ComboBox x:Name="VaultLocationSelector" Margin="0,0,0,14" FontSize="9" Padding="6,4" BorderThickness="0" Background="Transparent" ToolTip="Select a recent KeePass vault" SelectionChanged="VaultLocation_SelectionChanged" DisplayMemberPath="Name"/>
-            <Button x:Name="AllButton" Content="▤    All" Style="{StaticResource NavButton}" Background="#E5EEE7" Foreground="#173C30" Click="AllButton_Click" PreviewMouseRightButtonDown="AllButton_PreviewMouseRightButtonDown"/>
-            <ListBox x:Name="FolderList" MaxHeight="420" Margin="0,4,0,0" BorderThickness="0" Background="Transparent" AllowDrop="True" SelectionChanged="FolderList_SelectionChanged" PreviewMouseLeftButtonDown="FolderList_PreviewMouseLeftButtonDown" PreviewMouseMove="FolderList_PreviewMouseMove" DragOver="FolderList_DragOver" DragLeave="FolderList_DragLeave" Drop="FolderList_Drop">
+            <ComboBox x:Name="VaultLocationSelector" Style="{StaticResource VaultSelectorComboBox}" Margin="0,0,0,12" ToolTip="Select a recent KeePass vault" SelectionChanged="VaultLocation_SelectionChanged" DisplayMemberPath="Name"/>
+            <Button x:Name="AllButton" Content="▤    All" Style="{StaticResource NavButton}" Background="{DynamicResource SelectedBrush}" Foreground="{DynamicResource InkBrush}" Click="AllButton_Click" PreviewMouseRightButtonDown="AllButton_PreviewMouseRightButtonDown"/>
+            <ListBox x:Name="FolderList" MaxHeight="380" Margin="0,4,0,0" BorderThickness="0" Background="Transparent" AllowDrop="True" SelectionChanged="FolderList_SelectionChanged" PreviewMouseLeftButtonDown="FolderList_PreviewMouseLeftButtonDown" PreviewMouseMove="FolderList_PreviewMouseMove" DragOver="FolderList_DragOver" DragLeave="FolderList_DragLeave" Drop="FolderList_Drop">
               <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
-                  <Setter Property="Padding" Value="10,8"/>
+                  <Setter Property="Padding" Value="14,8"/>
                   <Setter Property="BorderThickness" Value="0"/>
                   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                   <Setter Property="Template">
@@ -36,10 +32,10 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                           <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#E5EEE7"/>
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SelectedBrush}"/>
                           </Trigger>
                           <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#F2F5EF"/>
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource HoverBrush}"/>
                           </Trigger>
                           <Trigger Property="Tag" Value="Before">
                             <Setter TargetName="DropBefore" Property="Visibility" Value="Visible"/>
@@ -56,22 +52,23 @@
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#748078" Margin="0,0,9,0"/>
-                    <TextBlock Text="{Binding}" FontSize="11" Foreground="#415047" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,9,0"/>
+                    <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource InkBrush}" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+            <Button x:Name="AutoTypeButton" Content="⌨    Autotype" Style="{StaticResource NavButton}" Margin="0,20,0,2" Click="AutoTypeButton_Click"/>
           </StackPanel>
         </DockPanel>
       </Border>
 
       <Grid Grid.Column="1" Margin="0">
-        <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <Grid x:Name="MainToolbar" Grid.Row="0">
-          <DockPanel VerticalAlignment="Bottom" LastChildFill="False">
+          <DockPanel VerticalAlignment="Center" LastChildFill="False">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <Button Content="&#xE710;" Style="{StaticResource ToolbarIconButton}" ToolTip="Add password" AutomationProperties.Name="Add password" Click="AddEntry_Click"/>
+              <Button x:Name="AddEntryButton" Content="&#xE710;" Style="{StaticResource ToolbarIconButton}" ToolTip="Add password" AutomationProperties.Name="Add password" Click="AddEntry_Click"/>
               <Button Content="&#xE9A9;" Style="{StaticResource ToolbarIconButton}" ToolTip="Password generator" AutomationProperties.Name="Password generator" Click="Generator_Click"/>
               <Button Content="&#xE8E5;" Style="{StaticResource ToolbarIconButton}" ToolTip="Open vault" AutomationProperties.Name="Open vault" Click="OpenVault_Click"/>
               <Button Content="&#xE792;" Style="{StaticResource ToolbarIconButton}" ToolTip="Save as" AutomationProperties.Name="Save as" Click="SaveAs_Click"/>
@@ -80,29 +77,29 @@
             </StackPanel>
             <DockPanel Width="300" Height="24" Margin="14,0,12,1" VerticalAlignment="Center">
               <TextBlock Text="⌕" Foreground="#8A978D" FontSize="19" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <TextBox x:Name="SearchBox" BorderThickness="0" Background="{StaticResource PanelBrush}" Padding="0" FontSize="12" VerticalAlignment="Center" TextChanged="SearchBox_TextChanged" ToolTip="Filter accounts (Ctrl+F)" AutomationProperties.Name="Filter accounts"/>
+              <TextBox x:Name="SearchBox" Height="24" BorderThickness="1" BorderBrush="{DynamicResource LineBrush}" Background="{DynamicResource FieldBrush}" Foreground="{DynamicResource InkBrush}" Padding="8,2" FontSize="12" VerticalAlignment="Center" TextChanged="SearchBox_TextChanged" ToolTip="Filter accounts (Ctrl+F)" AutomationProperties.Name="Filter accounts"/>
             </DockPanel>
           </DockPanel>
           <Border VerticalAlignment="Bottom" Height="1" Background="{StaticResource LineBrush}"/>
         </Grid>
-        <Border x:Name="MainPanel" Grid.Row="1" BorderBrush="#E2E7DF" BorderThickness="1" Background="White">
+        <Border x:Name="MainPanel" Grid.Row="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Grid Grid.Column="0">
               <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-              <Grid Grid.Row="0" Margin="15,0"><TextBlock Text="YOUR PASSWORDS" Foreground="#A0AAA1" FontSize="8" FontWeight="Bold" VerticalAlignment="Center"/><TextBlock x:Name="ListTotal" Text="00" Foreground="#A0AAA1" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
-              <ListBox x:Name="EntryList" Grid.Row="1" BorderThickness="0" Background="White" SelectionChanged="EntryList_SelectionChanged" MouseDoubleClick="EntryList_MouseDoubleClick" PreviewMouseLeftButtonDown="EntryList_PreviewMouseLeftButtonDown" PreviewMouseMove="EntryList_PreviewMouseMove" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <Grid Grid.Row="0" Margin="15,0"><TextBlock Text="YOUR SECRETS" Foreground="{DynamicResource MutedBrush}" FontSize="8" FontWeight="Bold" VerticalAlignment="Center"/><TextBlock x:Name="ListTotal" Text="00" Foreground="{DynamicResource MutedBrush}" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
+              <ListBox x:Name="EntryList" Grid.Row="1" BorderThickness="0" Background="{DynamicResource ListBrush}" SelectionChanged="EntryList_SelectionChanged" MouseDoubleClick="EntryList_MouseDoubleClick" PreviewMouseLeftButtonDown="EntryList_PreviewMouseLeftButtonDown" PreviewMouseMove="EntryList_PreviewMouseMove" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemContainerStyle>
                   <Style TargetType="ListBoxItem">
-                    <Setter Property="Padding" Value="12,9"/><Setter Property="BorderThickness" Value="0,1,0,0"/><Setter Property="BorderBrush" Value="#F0F2ED"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="ItemBorder" Background="White" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="#F2F6F0"/><Setter TargetName="ItemBorder" Property="BorderBrush" Value="#245C48"/><Setter TargetName="ItemBorder" Property="BorderThickness" Value="2,0,0,0"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="#FAFBF8"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+                    <Setter Property="Padding" Value="12,9"/><Setter Property="BorderThickness" Value="0,1,0,0"/><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="ItemBorder" Background="{DynamicResource ListBrush}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SelectedBrush}"/><Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource GreenBrush}"/><Setter TargetName="ItemBorder" Property="BorderThickness" Value="2,0,0,0"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource FieldBrush}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
                   </Style>
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                   <DataTemplate>
                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                      <Border Width="34" Height="34" CornerRadius="9" Background="#E9F0E9"><TextBlock Text="{Binding Initial}" Foreground="{StaticResource GreenBrush}" FontFamily="Georgia" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="#29372F" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="{Binding Username}" TextTrimming="CharacterEllipsis" Foreground="#8B968E" FontSize="9" Margin="0,4,0,0"/></StackPanel>
+                      <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource SelectedBrush}"><TextBlock Text="{Binding Initial}" Foreground="{DynamicResource GreenBrush}" FontFamily="Georgia" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource InkBrush}" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="{Binding Username}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" FontSize="9" Margin="0,4,0,0"/></StackPanel>
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
@@ -114,68 +111,77 @@
             <ScrollViewer x:Name="DetailPanel" Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
               <StackPanel Margin="42,30,42,26">
                 <Grid Margin="0,0,0,19"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                  <StackPanel Orientation="Horizontal"><TextBlock x:Name="DetailName" FontSize="24" VerticalAlignment="Center" Margin="0,0,0,0" TextWrapping="Wrap"/></StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="✎" Padding="8,5" BorderThickness="0" FontSize="14" Click="EditEntry_Click"/><Button Content="×" Padding="8,5" BorderThickness="0" Foreground="#B34E3A" FontSize="17" Click="DeleteEntry_Click"/></StackPanel>
+                  <StackPanel Orientation="Horizontal"><TextBlock x:Name="DetailName" FontSize="24" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center" Margin="0,0,0,0" TextWrapping="Wrap"/></StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Style="{StaticResource DetailActionButton}" Content="&#xE70F;" Padding="5,5" BorderThickness="0" FontSize="14" Click="EditEntry_Click"/><Button Style="{StaticResource DetailActionButton}" Content="&#xE74D;" Padding="8,5" BorderThickness="0" Foreground="#B34E3A" FontSize="14" Click="DeleteEntry_Click"/></StackPanel>
                 </Grid>
-                <TextBlock Text="USERNAME" Foreground="#94A097" FontSize="9" Margin="0,9,0,6"/>
+                <TextBlock x:Name="DetailUsernameLabel" Text="USERNAME" Foreground="#94A097" FontSize="9" Margin="0,9,0,6"/>
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
-                  <TextBlock Grid.Column="0" x:Name="DetailUsername" Foreground="#344239" FontSize="12" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="0" x:Name="DetailUsername" Foreground="{DynamicResource DetailTextBrush}" FontSize="12" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <Button Style="{StaticResource DetailActionButton}" Content="&#xE8C8;" ToolTip="Copy username" Click="CopyUsername_Click"/>
+                    <Button x:Name="CopyUsernameButton" Style="{StaticResource DetailActionButton}" Content="&#xE8C8;" ToolTip="Copy username" Click="CopyUsername_Click"/>
                   </StackPanel>
                 </Grid>
                 <Border Height="1" Background="#EDF0EA" Margin="0,12,0,7"/>
-                <TextBlock Text="PASSWORD" Foreground="#94A097" FontSize="9" Margin="0,9,0,6"/>
+                <TextBlock x:Name="DetailPasswordLabel" Text="PASSWORD" Foreground="#94A097" FontSize="9" Margin="0,9,0,6"/>
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
-                  <TextBlock Grid.Column="0" x:Name="DetailPassword" Text="••••••••••••" Foreground="#344239" FontSize="12" VerticalAlignment="Center"/>
-                  <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Grid.Column="0" x:Name="DetailPassword" Text="••••••••••••" Foreground="{DynamicResource DetailTextBrush}" FontSize="12" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="RevealButton" Style="{StaticResource DetailActionButton}" Content="&#xE890;" ToolTip="Show password" Click="RevealButton_Click"/>
-                    <Button Style="{StaticResource DetailActionButton}" Content="&#xE8C8;" ToolTip="Copy password" Click="CopyPassword_Click"/>
+                    <Button x:Name="CopyPasswordButton" Style="{StaticResource DetailActionButton}" Content="&#xE8C8;" ToolTip="Copy password" Click="CopyPassword_Click"/>
                   </StackPanel>
                 </Grid>
-                <Border Height="1" Background="#EDF0EA" Margin="0,12,0,7"/>
-                <TextBlock Text="WEBSITE" Foreground="#94A097" FontSize="9" Margin="0,9,0,6"/>
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Grid.Column="0" x:Name="DetailWebsite" Foreground="#344239" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                  <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <Button Style="{StaticResource DetailActionButton}" Content="&#xE8C8;" ToolTip="Copy website" Click="CopyWebsite_Click"/>
-                  </StackPanel>
-                </Grid>
+                <StackPanel x:Name="WebsitePanel">
+                  <Border Height="1" Background="#EDF0EA" Margin="0,12,0,7"/>
+                  <TextBlock Text="WEBSITE" Foreground="#94A097" FontSize="9" Margin="0,9,0,6"/>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" x:Name="DetailWebsite" Foreground="{DynamicResource DetailTextBrush}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" PreviewMouseLeftButtonDown="DetailWebsite_PreviewMouseLeftButtonDown"/>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                      <Button Style="{StaticResource DetailActionButton}" Content="&#xE8C8;" ToolTip="Copy website" Click="CopyWebsite_Click"/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
                 <StackPanel x:Name="NotesPanel" Visibility="Collapsed"><TextBlock Text="NOTES" Foreground="#94A097" FontSize="9" Margin="0,22,0,7"/><TextBlock x:Name="DetailNotes" Foreground="#78857C" FontSize="11" TextWrapping="Wrap" LineHeight="17"/></StackPanel>
+                <StackPanel x:Name="AttachmentsPanel" Visibility="Collapsed">
+                  <TextBlock Text="ATTACHMENTS" Foreground="#94A097" FontSize="9" Margin="0,22,0,7"/>
+                  <ListBox x:Name="DetailAttachments" Height="80" BorderThickness="1" BorderBrush="{DynamicResource LineBrush}" Background="{DynamicResource FieldBrush}" Foreground="{DynamicResource InkBrush}"/>
+                  <Button Content="Save attachment" Width="112" Height="34" Margin="0,6,0,0" HorizontalAlignment="Left" FontFamily="Segoe UI" FontSize="11" Background="{DynamicResource FieldBrush}" Foreground="{DynamicResource InkBrush}" BorderBrush="{DynamicResource LineBrush}" Click="SaveAttachment_Click"/>
+                </StackPanel>
                 <TextBlock x:Name="DetailUpdated" Foreground="#A1AAA3" FontSize="9" Margin="0,27,0,0"/>
               </StackPanel>
             </ScrollViewer>
           </Grid>
         </Border>
-        <Grid x:Name="UnlockPanel" Grid.Row="1" Visibility="Collapsed" Background="#FBFCF9">
+      </Grid>
+    </Grid>
+    <Grid x:Name="UnlockPanel" Visibility="Collapsed" Background="{DynamicResource PanelBrush}" Panel.ZIndex="100">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Width="390" MaxWidth="390" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="28">
-              <TextBlock x:Name="UnlockHeading" Text="Unlock Keepus vault" FontSize="27" Foreground="#1D2925" Margin="0,8,0,36"/>
-              <TextBlock Text="Keepus database" Foreground="#334139" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,6"/>
-              <DockPanel>
-                <Button Content="Browse..." MinWidth="78" Padding="8,6" DockPanel.Dock="Right" Margin="8,0,0,0" Click="UnlockBrowseVault_Click"/>
-                <TextBox x:Name="UnlockVaultPath" IsReadOnly="True" Padding="8,6" FontSize="10" ToolTip="Selected KeePass database"/>
-              </DockPanel>
-              <TextBlock Text="Master password" Foreground="#334139" FontSize="11" FontWeight="SemiBold" Margin="0,16,0,6"/>
+              <TextBlock x:Name="UnlockHeading" Text="Unlock vault" FontSize="32" Foreground="{DynamicResource InkBrush}" Margin="0,8,0,36"/>
+              <TextBlock Text="Keepus database" Foreground="{DynamicResource DetailTextBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,6"/>
+              <Grid Height="34">
+                <TextBox x:Name="UnlockVaultPath" IsReadOnly="True" Height="34" Padding="8,6,34,6" FontSize="10" Background="{DynamicResource FieldBrush}" Foreground="{DynamicResource InkBrush}" BorderBrush="{DynamicResource LineBrush}" ToolTip="Selected KeePass database"/>
+                <Button x:Name="UnlockVaultBrowseButton" Style="{StaticResource DetailActionButton}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0" Content="&#xE70D;" ToolTip="Browse for KeePass database" Click="UnlockBrowseVault_Click"/>
+              </Grid>
+              <TextBlock Text="Master password" Foreground="{DynamicResource DetailTextBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,16,0,6"/>
               <PasswordBox x:Name="UnlockPassword" Padding="10,8" FontSize="12"/>
               <StackPanel x:Name="UnlockConfirmationPanel" Visibility="Collapsed">
-                <TextBlock Text="Confirm master password" Foreground="#334139" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
+                <TextBlock Text="Confirm master password" Foreground="{DynamicResource DetailTextBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
                 <PasswordBox x:Name="UnlockConfirmation" Padding="10,8" FontSize="12"/>
               </StackPanel>
               <StackPanel x:Name="UnlockKeyFilePanel">
-                <TextBlock Text="Key file (optional)" Foreground="#334139" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
+                <TextBlock Text="Key file (optional)" Foreground="{DynamicResource DetailTextBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,6"/>
                 <DockPanel>
                   <Button Content="Browse..." MinWidth="78" Padding="8,6" DockPanel.Dock="Right" Margin="8,0,0,0" Click="UnlockBrowseKeyFile_Click"/>
                   <TextBox x:Name="UnlockKeyFilePath" IsReadOnly="True" Padding="8,6" FontSize="10" ToolTip="Selected key file"/>
@@ -183,14 +189,12 @@
               </StackPanel>
               <TextBlock x:Name="UnlockError" Foreground="#B04C37" FontSize="10" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,10,0,0"/>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-                <Button x:Name="UnlockBackButton" Content="Back to vault" MinWidth="105" Visibility="Collapsed" Margin="0,0,8,0" Click="UnlockBack_Click"/>
-                <Button x:Name="UnlockSubmitButton" Content="Unlock vault" MinWidth="110" IsDefault="True" Background="#245C48" Foreground="White" BorderBrush="#245C48" FontWeight="SemiBold" Padding="14,9" Click="UnlockSubmit_Click"/>
+                <Button x:Name="UnlockBackButton" Content="Back to vault" MinWidth="105" Visibility="Collapsed" Margin="0,0,8,0" Background="{DynamicResource DialogCancelBrush}" Foreground="{DynamicResource DialogCancelTextBrush}" BorderBrush="{DynamicResource DialogCancelBorderBrush}" Click="UnlockBack_Click"/>
+                <Button x:Name="UnlockSubmitButton" Content="Unlock vault" MinWidth="110" IsDefault="True" Background="{DynamicResource DialogPrimaryBrush}" Foreground="{DynamicResource DialogPrimaryTextBrush}" BorderBrush="{DynamicResource DialogPrimaryBorderBrush}" FontWeight="SemiBold" Padding="14,9" Click="UnlockSubmit_Click"/>
               </StackPanel>
             </StackPanel>
           </ScrollViewer>
         </Grid>
-      </Grid>
-    </Grid>
     <Border x:Name="Toast" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,24" Background="#173C30" CornerRadius="5" Padding="14,10" Visibility="Collapsed" IsHitTestVisible="False"><TextBlock x:Name="ToastText" Foreground="White" FontSize="11"/></Border>
   </Grid>
 </Window>

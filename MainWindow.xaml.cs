@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
@@ -22,6 +23,12 @@ namespace Keepus;
 
 public partial class MainWindow : Window, IComponentConnector
 {
+	[DllImport("user32.dll")]
+	private static extern IntPtr GetForegroundWindow();
+
+	[DllImport("user32.dll")]
+	private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
 	private readonly VaultStore _store = new VaultStore();
 
 	private readonly ObservableCollection<PasswordEntry> _entries = new ObservableCollection<PasswordEntry>();
@@ -45,6 +52,8 @@ public partial class MainWindow : Window, IComponentConnector
 	private string _unlockPath = "";
 
 	private string? _selectedFolder;
+
+	private bool _showAutoTypeEntries;
 
 	private PasswordEntry? _selectedEntry;
 
@@ -71,15 +80,45 @@ public partial class MainWindow : Window, IComponentConnector
 
 	private DispatcherTimer? _toastTimer;
 
+	private GlobalShortcutManager? _shortcutManager;
+
+	private GlobalShortcutManager? _autoTypeShortcutManager;
+
+	private AutoTypeKeyListener? _autoTypeKeyListener;
+
 	public MainWindow()
 	{
 		//IL_002d: Unknown result type (might be due to invalid IL or missing references)
 		//IL_0032: Unknown result type (might be due to invalid IL or missing references)
 		//IL_0045: Expected Obj, but got Unknown
 		InitializeComponent();
+		Loaded += (object _, RoutedEventArgs _) =>
+		{
+			_shortcutManager = new GlobalShortcutManager(this, 0x4B55, () => UseSelectedCredentials(UseCredentialsSettings.Shortcut));
+			if (!_shortcutManager.Register(UseCredentialsSettings.Shortcut))
+			{
+				ShowToast("Could not register shortcut");
+			}
+			_autoTypeShortcutManager = new GlobalShortcutManager(this, 0x4B56, BeginAutoType);
+			if (!_autoTypeShortcutManager.Register(AutoTypeSettings.Shortcut))
+			{
+				ShowToast("Could not register autotype shortcut");
+			}
+			_autoTypeKeyListener = new AutoTypeKeyListener(this, AutoTypeKeyPressed, AutoTypeCancelled);
+		};
+		ThemeManager.Apply(ThemeSettings.Current);
+		VaultLocationSelector.Style = ThemeSettings.Current == AppTheme.Black
+			? (Style)Application.Current.FindResource("VaultSelectorComboBox")
+			: (Style)Application.Current.TryFindResource(typeof(ComboBox));
 		EntryList.ItemsSource = _entries;
 		FolderList.ItemsSource = _folders;
 		VaultLocationSelector.ItemsSource = _recentVaults;
+		VaultLocationSelector.Style = ThemeSettings.Current == AppTheme.Black
+			? (Style)Application.Current.FindResource("VaultSelectorComboBox")
+			: null;
+		VaultLocationSelector.Style = ThemeSettings.Current == AppTheme.Black
+			? (Style)Application.Current.FindResource("VaultSelectorComboBox")
+			: (Style)Application.Current.TryFindResource("{x:Type ComboBox}");
 		_lockTimer.Tick += (object? _, EventArgs _) =>
 		{
 			if (VaultScreen.Visibility == Visibility.Visible && DateTime.UtcNow - _lastActivity >= TimeSpan.FromMinutes(LockTimeoutSettings.Minutes))
@@ -108,6 +147,22 @@ public partial class MainWindow : Window, IComponentConnector
 				eventArgs.Handled = true;
 			}
 		};
+		SearchBox.MouseEnter += (object _, MouseEventArgs _) =>
+		{
+			SearchBox.BorderBrush = ThemeManager.Brush("HoverBrush");
+		};
+		SearchBox.MouseLeave += (object _, MouseEventArgs _) =>
+		{
+			SearchBox.BorderBrush = ThemeManager.Brush("LineBrush");
+		};
+		SearchBox.GotKeyboardFocus += (object _, KeyboardFocusChangedEventArgs _) =>
+		{
+			SearchBox.BorderBrush = ThemeManager.Brush("GreenBrush");
+		};
+		SearchBox.LostKeyboardFocus += (object _, KeyboardFocusChangedEventArgs _) =>
+		{
+			SearchBox.BorderBrush = ThemeManager.Brush("LineBrush");
+		};
 		PreviewMouseDown += (object _, MouseButtonEventArgs _) =>
 		{
 			_lastActivity = DateTime.UtcNow;
@@ -126,7 +181,7 @@ public partial class MainWindow : Window, IComponentConnector
 		bool targetExists = File.Exists(_unlockPath);
 		_creatingVault = !targetExists;
 		_legacyVault = targetExists && !string.Equals(Path.GetExtension(_unlockPath), ".kdbx", StringComparison.OrdinalIgnoreCase);
-		UnlockHeading.Text = _creatingVault ? "Create Keepus vault" : "Unlock Keepus vault";
+		UnlockHeading.Text = _creatingVault ? "Create vault" : "Unlock vault";
 		UnlockVaultPath.Text = _unlockPath;
 		UnlockVaultPath.ToolTip = _unlockPath;
 		UnlockConfirmationPanel.Visibility = _creatingVault ? Visibility.Visible : Visibility.Collapsed;
@@ -141,7 +196,7 @@ public partial class MainWindow : Window, IComponentConnector
 		UnlockBackButton.Visibility = _sessionPassword == null ? Visibility.Collapsed : Visibility.Visible;
 		MainPanel.Visibility = Visibility.Collapsed;
 		UnlockPanel.Visibility = Visibility.Visible;
-		MainToolbar.IsEnabled = false;
+		MainToolbar.Visibility = Visibility.Collapsed;
 		Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
 		{
 			if (UnlockPanel.IsVisible)
@@ -260,6 +315,7 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 		UnlockPanel.Visibility = Visibility.Collapsed;
 		MainPanel.Visibility = Visibility.Visible;
+		MainToolbar.Visibility = Visibility.Visible;
 		MainToolbar.IsEnabled = true;
 		RefreshRecentVaults();
 	}
@@ -267,13 +323,22 @@ public partial class MainWindow : Window, IComponentConnector
 	private void Window_Closing(object? sender, CancelEventArgs e)
 	{
 		_lockTimer.Stop();
+		_autoTypeKeyListener?.Dispose();
+		_shortcutManager?.Dispose();
+		_autoTypeShortcutManager?.Dispose();
 		_sessionPassword = null;
 		_store.Lock();
 		_entries.Clear();
 	}
 
+	private void Window_Activated(object? sender, EventArgs e)
+	{
+		StopAutoTypeWait(showToast: true);
+	}
+
 	private void OpenVault(IEnumerable<PasswordEntry> entries)
 	{
+		StopAutoTypeWait(showToast: false);
 		SavedVaultSelection savedSelection = _vaultSelectionStore.Load(_store.CurrentPath);
 		_restoringVaultSelection = true;
 		if (_store.IsKeePass)
@@ -290,6 +355,7 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 		MainPanel.Visibility = Visibility.Visible;
 		UnlockPanel.Visibility = Visibility.Collapsed;
+		MainToolbar.Visibility = Visibility.Visible;
 		MainToolbar.IsEnabled = true;
 		_folders.Clear();
 		foreach (string folder in _store.Folders)
@@ -299,6 +365,11 @@ public partial class MainWindow : Window, IComponentConnector
 		_selectedFolder = savedSelection.Folder != null && _folders.Contains(savedSelection.Folder, StringComparer.OrdinalIgnoreCase)
 			? savedSelection.Folder
 			: null;
+		_showAutoTypeEntries = savedSelection.IsAutoType;
+		if (_showAutoTypeEntries)
+		{
+			_selectedFolder = null;
+		}
 		FolderList.SelectedItem = _selectedFolder;
 		VaultScreen.Visibility = Visibility.Visible;
 		_searchText = "";
@@ -319,16 +390,20 @@ public partial class MainWindow : Window, IComponentConnector
 		_restoringVaultSelection = false;
 		SaveCurrentVaultSelection();
 		_lastActivity = DateTime.UtcNow;
+		UpdateNavigationButtons();
 	}
 
 	private void LockVault()
 	{
+		StopAutoTypeWait(showToast: false);
 		_sessionPassword = null;
 		_store.Lock();
 		_entries.Clear();
 		_folders.Clear();
 		_selectedEntry = null;
 		_selectedFolder = null;
+		_showAutoTypeEntries = false;
+		UpdateNavigationButtons();
 		DetailPanel.Visibility = Visibility.Collapsed;
 		DetailEmpty.Visibility = Visibility.Visible;
 		VaultScreen.Visibility = Visibility.Visible;
@@ -338,8 +413,21 @@ public partial class MainWindow : Window, IComponentConnector
 	private void AllButton_Click(object sender, RoutedEventArgs e)
 	{
 		_selectedFolder = null;
+		_showAutoTypeEntries = false;
 		FolderList.SelectedItem = null;
 		SearchBox.Clear();
+		UpdateNavigationButtons();
+		UpdateList();
+		SaveCurrentVaultSelection();
+	}
+
+	private void AutoTypeButton_Click(object sender, RoutedEventArgs e)
+	{
+		_selectedFolder = null;
+		_showAutoTypeEntries = true;
+		FolderList.SelectedItem = null;
+		SearchBox.Clear();
+		UpdateNavigationButtons();
 		UpdateList();
 		SaveCurrentVaultSelection();
 	}
@@ -358,7 +446,9 @@ public partial class MainWindow : Window, IComponentConnector
 		_selectedFolder = FolderList.SelectedItem as string;
 		if (_selectedFolder != null)
 		{
+			_showAutoTypeEntries = false;
 			SearchBox.Clear();
+			UpdateNavigationButtons();
 			UpdateList();
 		}
 		SaveCurrentVaultSelection();
@@ -471,6 +561,7 @@ public partial class MainWindow : Window, IComponentConnector
 		{
 			_selectedFolder = null;
 			FolderList.SelectedItem = null;
+			UpdateNavigationButtons();
 		}
 		SaveEntries();
 		UpdateList();
@@ -484,6 +575,7 @@ public partial class MainWindow : Window, IComponentConnector
 			_selectedFolder = null;
 			FolderList.SelectedItem = null;
 		}
+		UpdateNavigationButtons();
 		UpdateList();
 		SaveCurrentVaultSelection();
 	}
@@ -491,13 +583,30 @@ public partial class MainWindow : Window, IComponentConnector
 	private void UpdateList()
 	{
 		string? selectedId = _selectedEntry?.Id;
-		List<PasswordEntry> list = _entries.Where((PasswordEntry entry) => (_selectedFolder == null || string.Equals(entry.Folder, _selectedFolder, StringComparison.OrdinalIgnoreCase)) && (string.IsNullOrWhiteSpace(_searchText) || entry.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) || entry.Username.Contains(_searchText, StringComparison.OrdinalIgnoreCase) || entry.Website.Contains(_searchText, StringComparison.OrdinalIgnoreCase))).OrderBy((PasswordEntry entry) => entry.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+		List<PasswordEntry> list = _entries.Where((PasswordEntry entry) =>
+			(_showAutoTypeEntries
+				? entry.IsAutoType
+				: (_selectedFolder == null || string.Equals(entry.Folder, _selectedFolder, StringComparison.OrdinalIgnoreCase))) &&
+			(string.IsNullOrWhiteSpace(_searchText) || entry.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) || entry.Username.Contains(_searchText, StringComparison.OrdinalIgnoreCase) || entry.Website.Contains(_searchText, StringComparison.OrdinalIgnoreCase)))
+			.OrderBy((PasswordEntry entry) => entry.Name, StringComparer.CurrentCultureIgnoreCase)
+			.ToList();
 		EntryList.ItemsSource = list;
 		ListTotal.Text = list.Count.ToString("00");
 		if (selectedId != null)
 		{
 			EntryList.SelectedItem = list.FirstOrDefault(entry => entry.Id == selectedId);
 		}
+	}
+
+	private void UpdateNavigationButtons()
+	{
+		bool showAll = !_showAutoTypeEntries && _selectedFolder == null;
+		AllButton.Background = ThemeManager.Brush(showAll ? "SelectedBrush" : "SidebarBrush");
+		AutoTypeButton.Background = ThemeManager.Brush(_showAutoTypeEntries ? "SelectedBrush" : "SidebarBrush");
+		AllButton.Foreground = ThemeManager.Brush("InkBrush");
+		AutoTypeButton.Foreground = ThemeManager.Brush("InkBrush");
+		AddEntryButton.ToolTip = _showAutoTypeEntries ? "Add autotype entry" : "Add password";
+		System.Windows.Automation.AutomationProperties.SetName(AddEntryButton, AddEntryButton.ToolTip.ToString());
 	}
 
 	private void EntryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -523,7 +632,7 @@ public partial class MainWindow : Window, IComponentConnector
 		{
 			return;
 		}
-		_vaultSelectionStore.Save(_store.CurrentPath, _selectedFolder, _selectedEntry?.Id);
+		_vaultSelectionStore.Save(_store.CurrentPath, _selectedFolder, _selectedEntry?.Id, _showAutoTypeEntries);
 	}
 
 	private void EntryList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -566,7 +675,7 @@ public partial class MainWindow : Window, IComponentConnector
 	{
 		ListBoxItem? target = FindFolderItem(e.OriginalSource as DependencyObject);
 		string? targetFolder = target?.Content as string;
-		if (e.Data.GetData(typeof(PasswordEntry)) is PasswordEntry && !string.IsNullOrWhiteSpace(targetFolder))
+		if (e.Data.GetData(typeof(PasswordEntry)) is PasswordEntry entry && !entry.IsAutoType && !string.IsNullOrWhiteSpace(targetFolder))
 		{
 			ClearFolderDropIndicator();
 			e.Effects = DragDropEffects.Move;
@@ -604,7 +713,7 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 		ClearFolderDropIndicator();
 
-		if (e.Data.GetData(typeof(PasswordEntry)) is not PasswordEntry draggedEntry ||
+		if (e.Data.GetData(typeof(PasswordEntry)) is not PasswordEntry draggedEntry || draggedEntry.IsAutoType ||
 		targetFolder == null)
 			return;
 
@@ -688,17 +797,36 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 		DetailEmpty.Visibility = Visibility.Collapsed;
 		DetailPanel.Visibility = Visibility.Visible;
+		bool isAutoType = entry.IsAutoType;
 		DetailName.Text = entry.Name;
+		DetailUsernameLabel.Text = isAutoType ? "KEY" : "USERNAME";
+		DetailPasswordLabel.Text = isAutoType ? "AUTOTYPE" : "PASSWORD";
 		DetailUsername.Text = (string.IsNullOrWhiteSpace(entry.Username) ? "Not added" : entry.Username);
 		DetailPassword.Text = "••••••••••••";
+		RevealButton.Content = "\uE890";
 		DetailWebsite.Text = (string.IsNullOrWhiteSpace(entry.Website) ? "Not added" : entry.Website);
+		DetailWebsite.Cursor = IsHttpUrl(entry.Website) ? Cursors.Hand : Cursors.Arrow;
+		WebsitePanel.Visibility = isAutoType ? Visibility.Collapsed : Visibility.Visible;
+		DetailUpdated.Visibility = isAutoType ? Visibility.Collapsed : Visibility.Visible;
+		RevealButton.ToolTip = isAutoType ? "Show autotype text" : "Show password";
+		System.Windows.Automation.AutomationProperties.SetName(RevealButton, RevealButton.ToolTip.ToString());
+		CopyUsernameButton.ToolTip = isAutoType ? "Copy key" : "Copy username";
+		CopyPasswordButton.ToolTip = isAutoType ? "Copy autotype text" : "Copy password";
 		DetailNotes.Text = entry.Notes;
-		NotesPanel.Visibility = (string.IsNullOrWhiteSpace(entry.Notes) ? Visibility.Collapsed : Visibility.Visible);
+		NotesPanel.Visibility = (!isAutoType && !string.IsNullOrWhiteSpace(entry.Notes) ? Visibility.Visible : Visibility.Collapsed);
+		DetailAttachments.ItemsSource = entry.Attachments.Select(attachment => attachment.Name).ToList();
+		DetailAttachments.SelectedIndex = entry.Attachments.Count > 0 ? 0 : -1;
+		AttachmentsPanel.Visibility = !isAutoType && entry.Attachments.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 		DetailUpdated.Text = "UPDATED " + entry.UpdatedAt.ToString("MMM d, yyyy", CultureInfo.InvariantCulture).ToUpperInvariant();
 	}
 
 	private void AddEntry_Click(object sender, RoutedEventArgs e)
 	{
+		if (_showAutoTypeEntries)
+		{
+			ShowAutoTypeEntryDialog();
+			return;
+		}
 		EntryDialog dialog = new EntryDialog(folder: _selectedFolder)
 		{
 			Owner = this
@@ -719,6 +847,11 @@ public partial class MainWindow : Window, IComponentConnector
 		{
 			return;
 		}
+		if (_selectedEntry.IsAutoType)
+		{
+			ShowAutoTypeEntryDialog(_selectedEntry);
+			return;
+		}
 		EntryDialog dialog = new EntryDialog(_selectedEntry)
 		{
 			Owner = this
@@ -735,13 +868,43 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 	}
 
+	private void ShowAutoTypeEntryDialog(PasswordEntry? entry = null)
+	{
+		AutoTypeEntryDialog dialog = new AutoTypeEntryDialog(_entries.ToList(), entry)
+		{
+			Owner = this
+		};
+		if (dialog.ShowDialog() != true || dialog.Result == null)
+		{
+			return;
+		}
+		if (entry == null)
+		{
+			_entries.Add(dialog.Result);
+		}
+		else
+		{
+			int index = _entries.IndexOf(entry);
+			_entries[index] = dialog.Result;
+			_selectedEntry = dialog.Result;
+		}
+		bool saved = SaveEntries();
+		UpdateList();
+		EntryList.SelectedItem = _entries.FirstOrDefault(item => item.Id == dialog.Result.Id);
+		if (saved)
+		{
+			ShowToast(entry == null ? "Autotype entry saved" : "Autotype entry updated");
+		}
+	}
+
 	private void DeleteEntry_Click(object sender, RoutedEventArgs e)
 	{
-		if (_selectedEntry != null && MessageBox.Show(this, "Delete the password for " + _selectedEntry.Name + "? This cannot be undone.", "Delete password", MessageBoxButton.YesNo, MessageBoxImage.Exclamation) == MessageBoxResult.Yes)
+		string entryType = _selectedEntry?.IsAutoType == true ? "autotype" : "password";
+		if (_selectedEntry != null && MessageBox.Show(this, $"Delete the {entryType} for {_selectedEntry.Name}? This cannot be undone.", "Delete entry", MessageBoxButton.YesNo, MessageBoxImage.Exclamation) == MessageBoxResult.Yes)
 		{
 			_entries.Remove(_selectedEntry);
 			_selectedEntry = null;
-			SaveEntries();
+			bool saved = SaveEntries();
 			UpdateList();
 			if (EntryList.Items.Count > 0)
 			{
@@ -751,19 +914,24 @@ public partial class MainWindow : Window, IComponentConnector
 			{
 				SetSelectedEntry(null);
 			}
-			ShowToast("Password deleted");
+			if (saved)
+			{
+				ShowToast(entryType == "autotype" ? "Autotype entry deleted" : "Password deleted");
+			}
 		}
 	}
 
-	private void SaveEntries()
+	private bool SaveEntries()
 	{
 		try
 		{
 			_store.Save(_entries.ToList());
+			return true;
 		}
 		catch (Exception ex)
 		{
 			MessageBox.Show(this, "The vault could not be saved. " + ex.Message, "Save failed", MessageBoxButton.OK, MessageBoxImage.Hand);
+			return false;
 		}
 	}
 
@@ -774,16 +942,169 @@ public partial class MainWindow : Window, IComponentConnector
 			_passwordRevealed = !_passwordRevealed;
 			DetailPassword.Text = (_passwordRevealed ? _selectedEntry.Password : "••••••••••••");
 			RevealButton.Content = (_passwordRevealed ? "\uE7B3" : "\uE890");
-			RevealButton.ToolTip = (_passwordRevealed ? "Hide password" : "Show password");
+			string valueName = _selectedEntry.IsAutoType ? "autotype text" : "password";
+			RevealButton.ToolTip = _passwordRevealed ? $"Hide {valueName}" : $"Show {valueName}";
 			System.Windows.Automation.AutomationProperties.SetName(RevealButton, RevealButton.ToolTip.ToString());
 		}
+	}
+
+	private void SaveAttachment_Click(object sender, RoutedEventArgs e)
+	{
+		if (_selectedEntry == null || DetailAttachments.SelectedItem is not string attachmentName)
+		{
+			return;
+		}
+		PasswordAttachment? attachment = _selectedEntry.Attachments.FirstOrDefault(item => string.Equals(item.Name, attachmentName, StringComparison.OrdinalIgnoreCase));
+		if (attachment == null)
+		{
+			return;
+		}
+		SaveFileDialog dialog = new SaveFileDialog
+		{
+			Title = "Save attachment",
+			FileName = attachment.Name,
+			OverwritePrompt = true
+		};
+		if (dialog.ShowDialog(this) == true)
+		{
+			try
+			{
+				File.WriteAllBytes(dialog.FileName, attachment.Data);
+				ShowToast("Attachment saved");
+			}
+			catch (Exception exception)
+			{
+				MessageBox.Show(this, exception.Message, "Could not save attachment", MessageBoxButton.OK, MessageBoxImage.Warning);
+			}
+		}
+	}
+
+	private void UseSelectedCredentials(string shortcut)
+	{
+		if (IsKeepusForeground())
+		{
+			return;
+		}
+		if (_selectedEntry == null)
+		{
+			ShowToast("Select a password first");
+			return;
+		}
+		if (_selectedEntry.IsAutoType)
+		{
+			ShowToast("Use the autotype shortcut to select an autotype entry");
+			return;
+		}
+		if (string.IsNullOrEmpty(_selectedEntry.Username) && string.IsNullOrEmpty(_selectedEntry.Password))
+		{
+			ShowToast("No username or password to use");
+			return;
+		}
+		try
+		{
+			CredentialPaster.Paste(_selectedEntry.Username, _selectedEntry.Password, shortcut);
+			ShowToast("Username and password entered");
+		}
+		catch
+		{
+			ShowToast("Could not enter credentials");
+		}
+	}
+
+	private void BeginAutoType()
+	{
+		if (IsKeepusForeground())
+		{
+			return;
+		}
+		_shortcutManager?.Unregister();
+		_autoTypeShortcutManager?.Unregister();
+		string error = "";
+		if (_autoTypeKeyListener == null || !_autoTypeKeyListener.TryStart(_entries, out error))
+		{
+			ShowToast(error.Length == 0 ? "Could not wait for an autotype key" : error);
+			RefreshGlobalShortcut();
+			return;
+		}
+		ShowToast("Press an autotype key (Escape to cancel)");
+	}
+
+	private void AutoTypeKeyPressed(PasswordEntry entry)
+	{
+		try
+		{
+			if (IsKeepusForeground())
+			{
+				ShowToast("Switch to the target app before using autotype");
+				return;
+			}
+			CredentialPaster.TypeText(entry.Password, entry.Username);
+			ShowToast("Autotype completed");
+		}
+		catch (Exception exception)
+		{
+			ShowToast("Could not type autotype text: " + exception.Message);
+		}
+		finally
+		{
+			RefreshGlobalShortcut();
+		}
+	}
+
+	private void AutoTypeCancelled()
+	{
+		RefreshGlobalShortcut();
+		ShowToast("Autotype cancelled");
+	}
+
+	private void StopAutoTypeWait(bool showToast)
+	{
+		if (_autoTypeKeyListener?.IsListening != true)
+		{
+			return;
+		}
+		_autoTypeKeyListener?.Stop();
+		RefreshGlobalShortcut();
+		if (showToast)
+		{
+			ShowToast("Autotype cancelled");
+		}
+	}
+
+	private static bool IsKeepusForeground()
+	{
+		IntPtr foreground = GetForegroundWindow();
+		GetWindowThreadProcessId(foreground, out uint processId);
+		return processId == (uint)Environment.ProcessId;
+	}
+
+	private void DetailWebsite_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+	{
+		if (IsHttpUrl(DetailWebsite.Text))
+		{
+			try
+			{
+				Process.Start(new ProcessStartInfo(DetailWebsite.Text) { UseShellExecute = true });
+				e.Handled = true;
+			}
+			catch (Exception exception)
+			{
+				ShowToast("Could not open website: " + exception.Message);
+			}
+		}
+	}
+
+	private static bool IsHttpUrl(string? value)
+	{
+		return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) &&
+			(uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 	}
 
 	private void CopyUsername_Click(object sender, RoutedEventArgs e)
 	{
 		if (!string.IsNullOrEmpty(_selectedEntry?.Username))
 		{
-			CopyToClipboard(_selectedEntry.Username, "Username");
+			CopyToClipboard(_selectedEntry.Username, _selectedEntry.IsAutoType ? "Key" : "Username");
 		}
 	}
 
@@ -791,7 +1112,7 @@ public partial class MainWindow : Window, IComponentConnector
 	{
 		if (!string.IsNullOrEmpty(_selectedEntry?.Password))
 		{
-			CopyToClipboard(_selectedEntry.Password, "Password");
+			CopyToClipboard(_selectedEntry.Password, _selectedEntry.IsAutoType ? "Autotype text" : "Password");
 		}
 	}
 
@@ -818,6 +1139,11 @@ public partial class MainWindow : Window, IComponentConnector
 
 	private void Generator_Click(object sender, RoutedEventArgs e)
 	{
+		if (_showAutoTypeEntries || _selectedEntry?.IsAutoType == true)
+		{
+			ShowToast("Password generator is not available for autotype entries");
+			return;
+		}
 		PasswordGeneratorWindow passwordGeneratorWindow = new PasswordGeneratorWindow(_selectedEntry)
 		{
 			Owner = this
@@ -996,6 +1322,7 @@ public partial class MainWindow : Window, IComponentConnector
 				Website = entry.Url,
 				Password = entry.Password,
 				Notes = entry.Notes,
+				IsAutoType = AutoTypeEntryMarker.IsMarked(entry.Tags),
 				Folder = currentFolder,
 				UpdatedAt = entry.Times.LastModificationTime
 			});
@@ -1079,13 +1406,34 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 	}
 
+	public void RefreshGlobalShortcut()
+	{
+		if (_shortcutManager != null && !_shortcutManager.Register(UseCredentialsSettings.Shortcut))
+		{
+			ShowToast("Could not register shortcut");
+		}
+		if (_autoTypeShortcutManager != null && !_autoTypeShortcutManager.Register(AutoTypeSettings.Shortcut))
+		{
+			ShowToast("Could not register autotype shortcut");
+		}
+	}
+
 	private void Settings_Click(object sender, RoutedEventArgs e)
 	{
+		_autoTypeKeyListener?.Stop();
+		_shortcutManager?.Unregister();
+		_autoTypeShortcutManager?.Unregister();
 		SettingsWindow settingsWindow = new SettingsWindow
 		{
 			Owner = this
 		};
-		if (settingsWindow.ShowDialog() != true || string.IsNullOrEmpty(settingsWindow.NewVaultPassword))
+		bool settingsSaved = settingsWindow.ShowDialog() == true;
+		RefreshGlobalShortcut();
+		if (!settingsSaved)
+		{
+			return;
+		}
+		if (string.IsNullOrEmpty(settingsWindow.NewVaultPassword))
 		{
 			return;
 		}
@@ -1151,6 +1499,90 @@ public partial class MainWindow : Window, IComponentConnector
 			}
 		};
 		_toastTimer.Start();
+	}
+
+	private static ControlTemplate SettingsVaultSelectorTemplate_UNUSED()
+	{
+		FrameworkElementFactory toggle = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.ToggleButton));
+		toggle.SetValue(System.Windows.Controls.Primitives.ToggleButton.BackgroundProperty, ThemeManager.Brush("FieldBrush"));
+		toggle.SetValue(System.Windows.Controls.Primitives.ToggleButton.ForegroundProperty, ThemeManager.Brush("InkBrush"));
+		toggle.SetValue(System.Windows.Controls.Primitives.ToggleButton.BorderBrushProperty, ThemeManager.Brush("LineBrush"));
+		toggle.SetValue(System.Windows.Controls.Primitives.ToggleButton.BorderThicknessProperty, new Thickness(1.0));
+		toggle.SetValue(System.Windows.Controls.Primitives.ToggleButton.FocusableProperty, false);
+		ControlTemplate toggleTemplate = new ControlTemplate(typeof(System.Windows.Controls.Primitives.ToggleButton));
+		FrameworkElementFactory toggleBorder = new FrameworkElementFactory(typeof(Border));
+		toggleBorder.SetValue(Border.NameProperty, "VaultToggleBorder");
+		toggleBorder.SetValue(Border.BackgroundProperty, ThemeManager.Brush("FieldBrush"));
+		toggleBorder.SetValue(Border.BorderBrushProperty, ThemeManager.Brush("LineBrush"));
+		toggleBorder.SetValue(Border.BorderThicknessProperty, new Thickness(1.0));
+		toggleTemplate.VisualTree = toggleBorder;
+		toggleTemplate.Triggers.Add(new Trigger
+		{
+			Property = System.Windows.Controls.Primitives.ToggleButton.IsMouseOverProperty,
+			Value = true,
+			Setters = { new Setter(Border.BackgroundProperty, ThemeManager.Brush("HoverBrush"), "VaultToggleBorder") }
+		});
+		toggleTemplate.Triggers.Add(new Trigger
+		{
+			Property = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,
+			Value = true,
+			Setters = { new Setter(Border.BackgroundProperty, ThemeManager.Brush("SelectedBrush"), "VaultToggleBorder") }
+		});
+		toggle.SetValue(System.Windows.Controls.Primitives.ToggleButton.TemplateProperty, toggleTemplate);
+		toggle.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new System.Windows.Data.Binding("IsDropDownOpen")
+		{
+			RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ComboBox), 1),
+			Mode = System.Windows.Data.BindingMode.TwoWay
+		});
+
+		FrameworkElementFactory text = new FrameworkElementFactory(typeof(TextBlock));
+		text.SetValue(TextBlock.MarginProperty, new Thickness(8.0, 6.0, 28.0, 6.0));
+		text.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+		text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+		text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("SelectionBoxItem.Name")
+		{
+			RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ComboBox), 1)
+		});
+		text.SetBinding(System.Windows.Documents.TextElement.ForegroundProperty, new System.Windows.Data.Binding("Foreground")
+		{
+			RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ComboBox), 1)
+		});
+
+		FrameworkElementFactory arrow = new FrameworkElementFactory(typeof(TextBlock));
+		arrow.SetValue(TextBlock.TextProperty, "\uE70D");
+		arrow.SetValue(TextBlock.FontFamilyProperty, new FontFamily("Segoe MDL2 Assets"));
+		arrow.SetValue(TextBlock.FontSizeProperty, 10.0);
+		arrow.SetValue(TextBlock.ForegroundProperty, ThemeManager.Brush("MutedBrush"));
+		arrow.SetValue(TextBlock.HorizontalAlignmentProperty, HorizontalAlignment.Right);
+		arrow.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+		arrow.SetValue(TextBlock.MarginProperty, new Thickness(0.0, 0.0, 9.0, 0.0));
+		arrow.SetValue(TextBlock.IsHitTestVisibleProperty, false);
+
+		FrameworkElementFactory popupBorder = new FrameworkElementFactory(typeof(Border));
+		popupBorder.SetValue(Border.BackgroundProperty, ThemeManager.Brush("FieldBrush"));
+		popupBorder.SetValue(Border.BorderBrushProperty, ThemeManager.Brush("LineBrush"));
+		popupBorder.SetValue(Border.BorderThicknessProperty, new Thickness(1.0));
+		FrameworkElementFactory items = new FrameworkElementFactory(typeof(StackPanel));
+		items.SetValue(StackPanel.IsItemsHostProperty, true);
+		items.SetValue(StackPanel.BackgroundProperty, ThemeManager.Brush("FieldBrush"));
+		items.SetResourceReference(FrameworkElement.StyleProperty, typeof(ComboBoxItem));
+		popupBorder.AppendChild(items);
+
+		FrameworkElementFactory popup = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.Popup));
+		popup.SetValue(System.Windows.Controls.Primitives.Popup.PlacementProperty, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+		popup.SetValue(System.Windows.Controls.Primitives.Popup.AllowsTransparencyProperty, true);
+		popup.SetBinding(System.Windows.Controls.Primitives.Popup.IsOpenProperty, new System.Windows.Data.Binding("IsDropDownOpen")
+		{
+			RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ComboBox), 1)
+		});
+		popup.AppendChild(popupBorder);
+
+		FrameworkElementFactory grid = new FrameworkElementFactory(typeof(Grid));
+		grid.AppendChild(toggle);
+		grid.AppendChild(text);
+		grid.AppendChild(arrow);
+		grid.AppendChild(popup);
+		return new ControlTemplate(typeof(ComboBox)) { VisualTree = grid };
 	}
 
 	private static string Initial(string name)

@@ -410,6 +410,13 @@ public sealed class VaultStore
 				Website = entry.Url,
 				Password = entry.Password,
 				Notes = entry.Notes,
+				IsAutoType = AutoTypeEntryMarker.IsMarked(entry.Tags),
+				Attachments = entry.Binaries.Select(binary => new PasswordAttachment
+				{
+					Name = binary.Name,
+					Data = binary.Data.ToArray(),
+					IsProtected = binary.IsProtected
+				}).ToList(),
 				Folder = folder,
 				UpdatedAt = entry.Times.LastModificationTime,
 			});
@@ -453,19 +460,42 @@ public sealed class VaultStore
 					Title = passwordEntry.Name,
 					UserName = passwordEntry.Username,
 					Password = passwordEntry.Password,
+					Tags = AutoTypeEntryMarker.Update("", passwordEntry.IsAutoType),
 					Url = passwordEntry.Website,
 					Notes = passwordEntry.Notes,
+					Binaries = passwordEntry.Attachments.Select(attachment => new Pidamg.KeePass.EntryBinary
+					{
+						Name = attachment.Name,
+						Data = attachment.Data.ToArray(),
+						IsProtected = attachment.IsProtected
+					}).ToList(),
 				};
 				group.AddEntry(existing);
 				passwordEntry.KeePassId = existing.Uuid.ToString("N");
 			}
 			else
 			{
+				bool attachmentsChanged = existing.Binaries.Count != passwordEntry.Attachments.Count;
+				if (!attachmentsChanged)
+				{
+					for (int attachmentIndex = 0; attachmentIndex < existing.Binaries.Count; attachmentIndex++)
+					{
+						Pidamg.KeePass.EntryBinary binary = existing.Binaries[attachmentIndex];
+						PasswordAttachment attachment = passwordEntry.Attachments[attachmentIndex];
+						if (binary.Name != attachment.Name || binary.IsProtected != attachment.IsProtected || !binary.Data.SequenceEqual(attachment.Data))
+						{
+							attachmentsChanged = true;
+							break;
+						}
+					}
+				}
+				string tags = AutoTypeEntryMarker.Update(existing.Tags, passwordEntry.IsAutoType);
 				bool fieldsChanged = existing.Title != passwordEntry.Name ||
 					existing.UserName != passwordEntry.Username ||
 					existing.Password != passwordEntry.Password ||
 					existing.Url != passwordEntry.Website ||
-					existing.Notes != passwordEntry.Notes;
+					existing.Notes != passwordEntry.Notes ||
+					existing.Tags != tags;
 				if (fieldsChanged)
 				{
 					existing.Update(entry =>
@@ -473,9 +503,23 @@ public sealed class VaultStore
 						entry.Title = passwordEntry.Name;
 						entry.UserName = passwordEntry.Username;
 						entry.Password = passwordEntry.Password;
+						entry.Tags = tags;
 						entry.Url = passwordEntry.Website;
 						entry.Notes = passwordEntry.Notes;
 					});
+				}
+				if (attachmentsChanged)
+				{
+					existing.Binaries.Clear();
+					foreach (PasswordAttachment attachment in passwordEntry.Attachments)
+					{
+						existing.Binaries.Add(new Pidamg.KeePass.EntryBinary
+						{
+							Name = attachment.Name,
+							Data = attachment.Data.ToArray(),
+							IsProtected = attachment.IsProtected
+						});
+					}
 				}
 				if (existing.ParentGroup != group) existing.MoveTo(group);
 			}

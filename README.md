@@ -33,3 +33,5 @@ There is no password reset or cloud sync. Export an encrypted backup from the un
 Use **Import KeePass database** to merge a `.kdbx` database into the open Keepus vault, or **Export KeePass database** to create another KeePass file. Both actions accept a database password and an optional key file. Imports do not replace existing entries. KeePass groups map to slash-separated Keepus folder paths.
 
 The import action maps title, username, password, URL, notes, and groups; custom fields and attachments are not represented in Keepus entries. Directly opening a KDBX keeps it as the active database so edits preserve its KeePass data. KDBX support uses `Pidamg.KeePass.Kdbx` 0.1.1, a preview release; interoperability with every KeePass extension or database configuration is not guaranteed.
+
+Autotype entries are available in the **Autotype** pseudo-folder under **All**. Their name, key combination, and text are stored in the KeePass title, username, and password fields, with a `Keepus:Autotype` tag to identify the entry type. Press the configured **Use autotype** shortcut, then press the entry's key combination; press Escape to cancel.

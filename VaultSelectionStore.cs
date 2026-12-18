@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace Keepus;
 
-internal sealed record SavedVaultSelection(string? Folder, string? EntryId);
+internal sealed record SavedVaultSelection(string? Folder, string? EntryId, bool IsAutoType = false);
 
 internal sealed class VaultSelectionStore
 {
@@ -34,7 +34,7 @@ internal sealed class VaultSelectionStore
 		return new SavedVaultSelection(null, null);
 	}
 
-	public void Save(string vaultPath, string? folder, string? entryId)
+	public void Save(string vaultPath, string? folder, string? entryId, bool isAutoType = false)
 	{
 		try
 		{
@@ -50,7 +50,7 @@ internal sealed class VaultSelectionStore
 					}
 				}
 			}
-			saved[GetKey(vaultPath)] = new SavedVaultSelection(folder, entryId);
+			saved[GetKey(vaultPath)] = new SavedVaultSelection(folder, entryId, isAutoType);
 			Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
 			File.WriteAllText(_settingsPath, JsonSerializer.Serialize(saved));
 		}
